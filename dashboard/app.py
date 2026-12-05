@@ -50,32 +50,43 @@ with overview:
     c.metric("Test F1", show(meta["test"]["f1"]))
     d.metric("Logged predictions", len(predictions))
     retrains = [e for e in events if e["event"] in ("promoted", "rejected")]
-    st.table(pd.DataFrame(
-        {
-            "value": [
-                meta["algorithm"], meta["deployed"], meta["dataset_version"],
-                reports[-1]["started"] if reports else "n/a",
-                retrains[-1]["ts"] if retrains else "n/a",
-                reports[-1]["outcome"] if reports else "n/a",
-            ]
-        },
-        index=["Algorithm", "Deployed", "Dataset version", "Last monitoring run",
-               "Last retraining", "Last outcome"],
-    ))
+    st.table(
+        pd.DataFrame(
+            {
+                "value": [
+                    meta["algorithm"],
+                    meta["deployed"],
+                    meta["dataset_version"],
+                    reports[-1]["started"] if reports else "n/a",
+                    retrains[-1]["ts"] if retrains else "n/a",
+                    reports[-1]["outcome"] if reports else "n/a",
+                ]
+            },
+            index=[
+                "Algorithm",
+                "Deployed",
+                "Dataset version",
+                "Last monitoring run",
+                "Last retraining",
+                "Last outcome",
+            ],
+        )
+    )
 
 with performance:
     st.subheader("Held-out metrics at the time of training")
     keys = ["n", "precision", "recall", "f1", "roc_auc", "average_precision", "brier", "ece"]
-    st.dataframe(pd.DataFrame(
-        {split: {k: meta[split][k] for k in keys} for split in ("validation", "test")}
-    ))
+    st.dataframe(
+        pd.DataFrame({split: {k: meta[split][k] for k in keys} for split in ("validation", "test")})
+    )
     test = split_frame(ingest(settings).labeled, settings)["test"]
     if len(test) and test[TARGET].nunique() == 2:
         scores = pipeline.scores_for(model, test)
         fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))
         matrix = metrics.confusion_matrix(test[TARGET], scores >= meta["threshold"])
         metrics.ConfusionMatrixDisplay(matrix, display_labels=["stayed", "exited"]).plot(
-            ax=axes[0], colorbar=False)
+            ax=axes[0], colorbar=False, cmap="Blues"
+        )
         metrics.RocCurveDisplay.from_predictions(test[TARGET], scores, ax=axes[1])
         metrics.PrecisionRecallDisplay.from_predictions(test[TARGET], scores, ax=axes[2])
         axes[0].set_title("Confusion matrix (current test split)")
@@ -85,14 +96,26 @@ with performance:
     else:
         st.info("The current test split cannot support curves.")
     st.subheader("Algorithm comparison (validation split)")
-    st.dataframe(pd.DataFrame([
-        {"algorithm": c["algorithm"], "selected": c["selected"],
-         "cv average precision": c["cv"]["average_precision"],
-         "validation f1": c["validation"]["f1"], "validation recall": c["validation"]["recall"]}
-        for c in meta["comparison"]
-    ]), hide_index=True)
-    trend = [{"run": r["run_id"], "F1 on newly labeled data": r["performance"]["metrics"]["f1"]}
-             for r in reports if r.get("performance")]
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "algorithm": c["algorithm"],
+                    "selected": c["selected"],
+                    "cv average precision": c["cv"]["average_precision"],
+                    "validation f1": c["validation"]["f1"],
+                    "validation recall": c["validation"]["recall"],
+                }
+                for c in meta["comparison"]
+            ]
+        ),
+        hide_index=True,
+    )
+    trend = [
+        {"run": r["run_id"], "F1 on newly labeled data": r["performance"]["metrics"]["f1"]}
+        for r in reports
+        if r.get("performance")
+    ]
     if trend:
         st.subheader("Champion F1 on newly labeled batches")
         st.line_chart(pd.DataFrame(trend).set_index("run"))
@@ -111,7 +134,11 @@ with drift:
         table = {**report["features"]}
         if report.get("prediction"):
             table["prediction score"] = report["prediction"]
-        st.dataframe(pd.DataFrame(table).T)
+        columns = pd.DataFrame(table).T
+        columns["ks_pvalue"] = columns["ks_pvalue"].map(
+            lambda p: "n/a" if pd.isna(p) else f"{p:.2g}"
+        )
+        st.dataframe(columns)
     st.subheader("Training reference vs all current input rows (log scale)")
     data = ingest(settings)
     parts = [f[FEATURES] for f in (data.labeled, data.unlabeled) if not f.empty]
@@ -120,10 +147,12 @@ with drift:
     fig, axes = plt.subplots(1, len(FEATURES), figsize=(13, 3.5))
     for ax, feature in zip(axes, FEATURES, strict=True):
         bins = np.linspace(0, np.log1p(max(current[feature].max(), reference[feature].max())), 40)
-        ax.hist(np.log1p(reference[feature].dropna()), bins, density=True, alpha=0.6,
-                label="reference")
-        ax.hist(np.log1p(current[feature].dropna()), bins, density=True, alpha=0.6,
-                label="all inputs")
+        ax.hist(
+            np.log1p(reference[feature].dropna()), bins, density=True, alpha=0.6, label="reference"
+        )
+        ax.hist(
+            np.log1p(current[feature].dropna()), bins, density=True, alpha=0.6, label="all inputs"
+        )
         ax.set_title(feature)
     axes[0].legend()
     fig.tight_layout()
@@ -134,12 +163,22 @@ with drift:
 
 with lifecycle:
     st.subheader("Model versions")
-    st.dataframe(pd.DataFrame([
-        {"version": v["version"], "status": v["status"], "algorithm": v["algorithm"],
-         "validation f1": v["validation"]["f1"], "dataset": v["dataset_version"],
-         "decision": (v.get("decision") or {}).get("reason")}
-        for v in registry.versions()
-    ]), hide_index=True)
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "version": v["version"],
+                    "status": v["status"],
+                    "algorithm": v["algorithm"],
+                    "validation f1": v["validation"]["f1"],
+                    "dataset": v["dataset_version"],
+                    "decision": (v.get("decision") or {}).get("reason"),
+                }
+                for v in registry.versions()
+            ]
+        ),
+        hide_index=True,
+    )
     st.subheader("Deployment history")
     st.dataframe(pd.DataFrame(registry.state()["history"]), hide_index=True)
     chosen = st.selectbox("Promotion checks for", [v["version"] for v in registry.versions()])
