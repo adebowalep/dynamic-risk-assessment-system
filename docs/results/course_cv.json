@@ -1,0 +1,63 @@
+{
+  "data": "original fabricated course datasets",
+  "rows": 52,
+  "corporations": 26,
+  "positive_rate": 0.5384615384615384,
+  "protocol": "4-fold stratified group CV, 20 shuffles, default hyperparameters, threshold 0.5",
+  "results": {
+    "logistic_regression": {
+      "f1": {
+        "mean": 0.6002501718226728,
+        "std": 0.07055530369913042
+      },
+      "recall": {
+        "mean": 0.6160714285714286,
+        "std": 0.09404603279015049
+      },
+      "roc_auc": {
+        "mean": 0.5936011904761905,
+        "std": 0.056831130399141325
+      },
+      "average_precision": {
+        "mean": 0.6518720134429078,
+        "std": 0.047057484234826724
+      }
+    },
+    "random_forest": {
+      "f1": {
+        "mean": 0.5600555490809282,
+        "std": 0.04514266649861361
+      },
+      "recall": {
+        "mean": 0.5696428571428571,
+        "std": 0.061831820339083354
+      },
+      "roc_auc": {
+        "mean": 0.5560267857142858,
+        "std": 0.038367637454189016
+      },
+      "average_precision": {
+        "mean": 0.6326455429510073,
+        "std": 0.03955128548142302
+      }
+    },
+    "hist_gradient_boosting": {
+      "f1": {
+        "mean": 0.5597289163680079,
+        "std": 0.11751872965178727
+      },
+      "recall": {
+        "mean": 0.6321428571428571,
+        "std": 0.17461788880052195
+      },
+      "roc_auc": {
+        "mean": 0.47935267857142855,
+        "std": 0.07060136209038909
+      },
+      "average_precision": {
+        "mean": 0.5544922488488382,
+        "std": 0.047430926408991034
+      }
+    }
+  }
+}
