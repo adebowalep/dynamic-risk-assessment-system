@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.log
+*.zip
+.env
+.DS_Store
+Icon?
