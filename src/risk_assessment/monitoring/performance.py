@@ -35,5 +35,8 @@ def performance_report(
         return {**report, "status": "insufficient_data"}
     low, high = bootstrap_f1_interval(y, (scores >= threshold).astype(int))
     deteriorated = baseline_f1 - current["f1"] > config.performance_drop and high < baseline_f1
-    return {**report, "f1_interval": [low, high],
-            "status": "deteriorated" if deteriorated else "stable"}
+    return {
+        **report,
+        "f1_interval": [low, high],
+        "status": "deteriorated" if deteriorated else "stable",
+    }

@@ -21,10 +21,16 @@ def decide(
 
     n, positives = candidate["n"], candidate["positives"]
     per_class = min(positives, n - positives)
-    check("validation_size", n >= config.min_validation_samples,
-          f"{n} rows (minimum {config.min_validation_samples})")
-    check("validation_per_class", per_class >= config.min_validation_per_class,
-          f"{per_class} rows in smallest class (minimum {config.min_validation_per_class})")
+    check(
+        "validation_size",
+        n >= config.min_validation_samples,
+        f"{n} rows (minimum {config.min_validation_samples})",
+    )
+    check(
+        "validation_per_class",
+        per_class >= config.min_validation_per_class,
+        f"{per_class} rows in smallest class (minimum {config.min_validation_per_class})",
+    )
 
     def at_least(name: str, value: float | None, minimum: float) -> None:
         check(name, value is not None and value >= minimum, f"{_fmt(value)} >= {minimum:.3f}")
@@ -42,11 +48,17 @@ def decide(
         if old is None or new is None:
             check("improvement", False, f"{metric} unavailable for comparison")
         else:
-            check("improvement", new - old >= config.min_improvement,
-                  f"{metric} {old:.3f} -> {new:.3f} (needs +{config.min_improvement:.3f})")
+            check(
+                "improvement",
+                new - old >= config.min_improvement,
+                f"{metric} {old:.3f} -> {new:.3f} (needs +{config.min_improvement:.3f})",
+            )
         if champion.get("precision") is not None:
-            at_least("precision_retained", candidate["precision"],
-                     champion["precision"] - config.max_precision_drop)
+            at_least(
+                "precision_retained",
+                candidate["precision"],
+                champion["precision"] - config.max_precision_drop,
+            )
 
     failed = [c for c in checks if not c["passed"]]
     reason = (

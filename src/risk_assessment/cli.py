@@ -16,8 +16,14 @@ from risk_assessment.storage import append_jsonl
 
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
-        return json.dumps({"ts": self.formatTime(record), "level": record.levelname,
-                           "logger": record.name, "message": record.getMessage()})
+        return json.dumps(
+            {
+                "ts": self.formatTime(record),
+                "level": record.levelname,
+                "logger": record.name,
+                "message": record.getMessage(),
+            }
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -52,15 +58,22 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "run":
             report = pipeline.run(settings)
             candidate = report.get("candidate") or {}
-            result = {"outcome": report["outcome"], "reasons": report.get("retrain_reasons"),
-                      "candidate": candidate.get("version"),
-                      "decision": (candidate.get("decision") or {}).get("reason"),
-                      "production": registry.production_version()}
+            result = {
+                "outcome": report["outcome"],
+                "reasons": report.get("retrain_reasons"),
+                "candidate": candidate.get("version"),
+                "decision": (candidate.get("decision") or {}).get("reason"),
+                "production": registry.production_version(),
+            }
         elif args.command == "status":
-            result = {"production": registry.production_version(),
-                      "versions": [{k: v.get(k) for k in ("version", "algorithm", "status")}
-                                   for v in registry.versions()],
-                      "history": registry.state()["history"]}
+            result = {
+                "production": registry.production_version(),
+                "versions": [
+                    {k: v.get(k) for k in ("version", "algorithm", "status")}
+                    for v in registry.versions()
+                ],
+                "history": registry.state()["history"],
+            }
         elif args.command == "traffic":
             result = pipeline.check_traffic(settings)
         elif args.command == "demo":
@@ -69,16 +82,23 @@ def main(argv: list[str] | None = None) -> int:
             result = run_demo(settings)
         elif args.command == "rollback":
             version = registry.rollback(args.reason)
-            append_jsonl(pipeline.events_path(settings),
-                         {"event": "rollback", "production": version})
+            append_jsonl(
+                pipeline.events_path(settings), {"event": "rollback", "production": version}
+            )
             result = {"production": version}
         elif args.command == "generate":
             target = settings.input_dirs[0] / f"{args.name}.csv"
             if target.exists():
                 raise ValueError(f"{target} already exists")
             target.parent.mkdir(parents=True, exist_ok=True)
-            generate(args.rows, args.seed, batch=args.name, activity_scale=args.activity_scale,
-                     concept=args.concept, labeled=not args.unlabeled).to_csv(target, index=False)
+            generate(
+                args.rows,
+                args.seed,
+                batch=args.name,
+                activity_scale=args.activity_scale,
+                concept=args.concept,
+                labeled=not args.unlabeled,
+            ).to_csv(target, index=False)
             result = {"written": str(target), "label": "SYNTHETIC"}
         else:
             from risk_assessment.api import create_app

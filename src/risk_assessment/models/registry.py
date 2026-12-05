@@ -88,8 +88,9 @@ class ModelRegistry:
         write_json(path, {**read_json(path), "status": status, **extra})
 
     def _record(self, state: dict, action: str, version: str, reason: str) -> None:
-        state["history"].append({"ts": now(), "action": action, "version": version,
-                                 "reason": reason})
+        state["history"].append(
+            {"ts": now(), "action": action, "version": version, "reason": reason}
+        )
         write_json(self.state_path, state)
 
     def promote(self, version: str, reason: str, decision: dict | None = None) -> None:

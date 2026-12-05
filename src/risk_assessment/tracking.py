@@ -10,9 +10,7 @@ from risk_assessment.config import Settings
 logger = logging.getLogger(__name__)
 
 
-def log_candidates(
-    settings: Settings, dataset_version: str, runs: list[dict[str, Any]]
-) -> bool:
+def log_candidates(settings: Settings, dataset_version: str, runs: list[dict[str, Any]]) -> bool:
     """Log one MLflow run per trained algorithm. Returns False when unavailable."""
     if not settings.tracking.mlflow:
         return False

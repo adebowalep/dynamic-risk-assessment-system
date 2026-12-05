@@ -80,8 +80,11 @@ def _run(settings: Settings) -> dict[str, Any]:
             reasons.append(f"data drift: {', '.join(drift['drifted_features']) or 'scores'}")
         if not new_labeled.empty:
             performance = performance_report(
-                new_labeled[TARGET], scores_for(model, new_labeled), meta["threshold"],
-                meta["validation"]["f1"], settings.drift,
+                new_labeled[TARGET],
+                scores_for(model, new_labeled),
+                meta["threshold"],
+                meta["validation"]["f1"],
+                settings.drift,
             )
             report["performance"] = performance
             if performance["status"] == "deteriorated":
@@ -102,11 +105,16 @@ def _run(settings: Settings) -> dict[str, Any]:
     report["outcome"] = outcome
     report["champion_after"] = registry.production_version()
     write_json(settings.workspace / "reports" / f"{report['run_id']}.json", report)
-    append_jsonl(events_path(settings), {
-        "event": outcome, "run_id": report["run_id"], "reasons": reasons,
-        "dataset_version": ingestion.dataset_version,
-        "production": report["champion_after"],
-    })
+    append_jsonl(
+        events_path(settings),
+        {
+            "event": outcome,
+            "run_id": report["run_id"],
+            "reasons": reasons,
+            "dataset_version": ingestion.dataset_version,
+            "production": report["champion_after"],
+        },
+    )
     commit_manifest(settings, ingestion)
     logger.info("%s: %s", report["run_id"], outcome)
     return report
@@ -127,49 +135,74 @@ def _retrain(
 
     models = compare_algorithms(train, settings)
     chosen = select(models, settings.training.selection_margin)
-    comparison = []
+    comparison: list[dict[str, Any]] = []
     for m in models:
         metrics = evaluate(validation[TARGET], scores_for(m.pipeline, validation), m.threshold)
-        comparison.append({"algorithm": m.algorithm, "cv": m.cv, "validation": metrics,
-                           "selected": m is chosen})
-    tracking.log_candidates(settings, ingestion.dataset_version, [
-        {"algorithm": m.algorithm, "params": m.params, "selected": m is chosen,
-         "metrics": {"cv_average_precision": m.cv["average_precision"],
-                     "validation_f1": c["validation"]["f1"],
-                     "validation_recall": c["validation"]["recall"]}}
-        for m, c in zip(models, comparison, strict=True)
-    ])
+        comparison.append(
+            {"algorithm": m.algorithm, "cv": m.cv, "validation": metrics, "selected": m is chosen}
+        )
+    tracking.log_candidates(
+        settings,
+        ingestion.dataset_version,
+        [
+            {
+                "algorithm": m.algorithm,
+                "params": m.params,
+                "selected": m is chosen,
+                "metrics": {
+                    "cv_average_precision": m.cv["average_precision"],
+                    "validation_f1": c["validation"]["f1"],
+                    "validation_recall": c["validation"]["recall"],
+                },
+            }
+            for m, c in zip(models, comparison, strict=True)
+        ],
+    )
 
     candidate = next(c["validation"] for c in comparison if c["selected"])
-    candidate = {**candidate, "latency_ms": single_row_latency_ms(chosen.pipeline,
-                                                                  validation[FEATURES])}
+    candidate = {
+        **candidate,
+        "latency_ms": single_row_latency_ms(chosen.pipeline, validation[FEATURES]),
+    }
     champion_metrics = None
     if champion:
         old = registry.load(champion)
-        champion_metrics = evaluate(validation[TARGET], scores_for(old, validation),
-                                    registry.metadata(champion)["threshold"])
+        champion_metrics = evaluate(
+            validation[TARGET],
+            scores_for(old, validation),
+            registry.metadata(champion)["threshold"],
+        )
     decision = decide(candidate, champion_metrics, settings.promotion)
     # The test split is reported for transparency and never used by the gates.
     test_metrics = evaluate(test[TARGET], scores_for(chosen.pipeline, test), chosen.threshold)
-    version = registry.register(chosen.pipeline, chosen.reference, {
+    version = registry.register(
+        chosen.pipeline,
+        chosen.reference,
+        {
+            "algorithm": chosen.algorithm,
+            "params": chosen.params,
+            "threshold": chosen.threshold,
+            "features": FEATURES,
+            "dataset_version": ingestion.dataset_version,
+            "rows": {k: len(v) for k, v in splits.items()},
+            "positive_rate_train": float(train[TARGET].mean()),
+            "cv": chosen.cv,
+            "validation": candidate,
+            "champion_on_same_validation": champion_metrics,
+            "test": test_metrics,
+            "comparison": comparison,
+            "train_seconds": chosen.train_seconds,
+            "run_id": report["run_id"],
+        },
+    )
+    report["candidate"] = {
+        "version": version,
         "algorithm": chosen.algorithm,
-        "params": chosen.params,
-        "threshold": chosen.threshold,
-        "features": FEATURES,
-        "dataset_version": ingestion.dataset_version,
-        "rows": {k: len(v) for k, v in splits.items()},
-        "positive_rate_train": float(train[TARGET].mean()),
-        "cv": chosen.cv,
         "validation": candidate,
-        "champion_on_same_validation": champion_metrics,
+        "champion": champion_metrics,
         "test": test_metrics,
-        "comparison": comparison,
-        "train_seconds": chosen.train_seconds,
-        "run_id": report["run_id"],
-    })
-    report["candidate"] = {"version": version, "algorithm": chosen.algorithm,
-                           "validation": candidate, "champion": champion_metrics,
-                           "test": test_metrics, "decision": decision}
+        "decision": decision,
+    }
     if decision["promote"]:
         registry.promote(version, decision["reason"], decision)
         return "promoted"
@@ -183,13 +216,17 @@ def check_traffic(settings: Settings, limit: int = 5000) -> dict[str, Any]:
     champion = registry.production_version()
     if champion is None:
         return {"status": "no_production_model"}
-    records = [r for r in read_jsonl(settings.workspace / "predictions.jsonl")
-               if r["version"] == champion][-limit:]
+    records = [
+        r for r in read_jsonl(settings.workspace / "predictions.jsonl") if r["version"] == champion
+    ][-limit:]
     if not records:
         return {"status": "insufficient_data", "n": 0}
     current = pd.DataFrame([{**r["features"], "score": r["score"]} for r in records])
-    return {"n": len(current), "version": champion,
-            **data_drift(registry.reference(champion), current, settings.drift)}
+    return {
+        "n": len(current),
+        "version": champion,
+        **data_drift(registry.reference(champion), current, settings.drift),
+    }
 
 
 def latest_report(settings: Settings) -> dict[str, Any] | None:

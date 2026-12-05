@@ -59,10 +59,13 @@ def create_app(settings: Settings | None = None) -> Flask:
     @app.after_request
     def record(response):
         if request.path == "/v1/predict":
-            append_jsonl(operations, {
-                "status": response.status_code,
-                "latency_ms": (time.perf_counter() - g.start) * 1000,
-            })
+            append_jsonl(
+                operations,
+                {
+                    "status": response.status_code,
+                    "latency_ms": (time.perf_counter() - g.start) * 1000,
+                },
+            )
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
@@ -92,8 +95,18 @@ def create_app(settings: Settings | None = None) -> Flask:
     @app.get("/model")
     def model_info():
         _, _, meta = champion.get()
-        keys = ("version", "algorithm", "created", "deployed", "dataset_version", "features",
-                "threshold", "rows", "validation", "test")
+        keys = (
+            "version",
+            "algorithm",
+            "created",
+            "deployed",
+            "dataset_version",
+            "features",
+            "threshold",
+            "rows",
+            "validation",
+            "test",
+        )
         return jsonify({k: meta.get(k) for k in keys})
 
     @app.post("/v1/predict")
@@ -103,39 +116,59 @@ def create_app(settings: Settings | None = None) -> Flask:
         try:
             payload = PredictionRequest.model_validate(request.get_json())
         except ValidationError as exc:
-            details = [{"field": ".".join(map(str, e["loc"])), "message": e["msg"]}
-                       for e in exc.errors()[:20]]
+            details = [
+                {"field": ".".join(map(str, e["loc"])), "message": e["msg"]}
+                for e in exc.errors()[:20]
+            ]
             return error(400, "Request validation failed", details)
         version, model, meta = champion.get()
         frame = pd.DataFrame([i.model_dump() for i in payload.instances])[FEATURES]
         scores = model.predict_proba(frame)[:, 1]
         request_id = uuid.uuid4().hex
         for features, score in zip(frame.to_dict("records"), scores, strict=True):
-            append_jsonl(settings.workspace / "predictions.jsonl", {
-                "request_id": request_id, "version": version,
-                "features": features, "score": float(score),
-            })
+            append_jsonl(
+                settings.workspace / "predictions.jsonl",
+                {
+                    "request_id": request_id,
+                    "version": version,
+                    "features": features,
+                    "score": float(score),
+                },
+            )
         threshold = meta["threshold"]
-        return jsonify(PredictionResponse(
-            request_id=request_id, model_version=version, threshold=threshold,
-            predictions=[Prediction(risk_score=float(s), exited=int(s >= threshold))
-                         for s in scores],
-        ).model_dump())
+        return jsonify(
+            PredictionResponse(
+                request_id=request_id,
+                model_version=version,
+                threshold=threshold,
+                predictions=[
+                    Prediction(risk_score=float(s), exited=int(s >= threshold)) for s in scores
+                ],
+            ).model_dump()
+        )
 
     # Read-only equivalents of the original coursework endpoints.
     @app.get("/scoring")
     def scoring():
         version, _, meta = champion.get()
-        return jsonify(model_version=version, f1_score=meta["test"]["f1"], split="test",
-                       n=meta["test"]["n"])
+        return jsonify(
+            model_version=version, f1_score=meta["test"]["f1"], split="test", n=meta["test"]["n"]
+        )
 
     @app.get("/summarystats")
     def summary_statistics():
         version, _, _ = champion.get()
         features = registry.reference(version)[FEATURES]
-        stats = [{"column": c, "mean": float(features[c].mean()),
-                  "median": float(features[c].median()), "std": float(features[c].std()),
-                  "percent_na": float(features[c].isna().mean() * 100)} for c in FEATURES]
+        stats = [
+            {
+                "column": c,
+                "mean": float(features[c].mean()),
+                "median": float(features[c].median()),
+                "std": float(features[c].std()),
+                "percent_na": float(features[c].isna().mean() * 100),
+            }
+            for c in FEATURES
+        ]
         return jsonify(model_version=version, source="training data", summary_statistics=stats)
 
     @app.get("/metrics")

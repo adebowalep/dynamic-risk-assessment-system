@@ -32,37 +32,50 @@ def run_demo(settings: Settings) -> dict[str, Any]:
         candidate = report.get("candidate") or {}
         drift = report.get("data_drift") or {}
         performance = report.get("performance") or {}
-        steps.append({
-            "step": title,
-            "file": filename,
-            "outcome": report["outcome"],
-            "data_drift": drift.get("status"),
-            "drifted_features": drift.get("drifted_features"),
-            "performance": performance.get("status"),
-            "new_data_f1": (performance.get("metrics") or {}).get("f1"),
-            "concept_drift_suspected": report.get("concept_drift_suspected"),
-            "reasons": report.get("retrain_reasons"),
-            "rejected_files": report["ingestion"]["rejected"],
-            "candidate_f1": (candidate.get("validation") or {}).get("f1"),
-            "champion_f1": (candidate.get("champion") or {}).get("f1"),
-            "decision": (candidate.get("decision") or {}).get("reason"),
-            "production": report.get("champion_after", report["champion_before"]),
-        })
+        steps.append(
+            {
+                "step": title,
+                "file": filename,
+                "outcome": report["outcome"],
+                "data_drift": drift.get("status"),
+                "drifted_features": drift.get("drifted_features"),
+                "performance": performance.get("status"),
+                "new_data_f1": (performance.get("metrics") or {}).get("f1"),
+                "concept_drift_suspected": report.get("concept_drift_suspected"),
+                "reasons": report.get("retrain_reasons"),
+                "rejected_files": report["ingestion"]["rejected"],
+                "candidate_f1": (candidate.get("validation") or {}).get("f1"),
+                "champion_f1": (candidate.get("champion") or {}).get("f1"),
+                "decision": (candidate.get("decision") or {}).get("reason"),
+                "production": report.get("champion_after", report["champion_before"]),
+            }
+        )
 
     step("Initial labeled history", "batch-001.csv", generate(3000, 1, batch="b1"))
     step("Re-run with unchanged inputs")
     step("Stable new batch", "batch-002.csv", generate(1500, 2, batch="b2"))
-    step("Shifted traffic, labels not yet available", "batch-003-unlabeled.csv",
-         generate(800, 3, batch="b3", activity_scale=2.5, labeled=False))
-    step("Labels arrive for shifted population", "batch-004.csv",
-         generate(3000, 4, batch="b4", activity_scale=2.5))
-    step("Relationship to attrition changes", "batch-005.csv",
-         generate(3000, 5, batch="b5", activity_scale=2.5, concept="shifted"))
+    step(
+        "Shifted traffic, labels not yet available",
+        "batch-003-unlabeled.csv",
+        generate(800, 3, batch="b3", activity_scale=2.5, labeled=False),
+    )
+    step(
+        "Labels arrive for shifted population",
+        "batch-004.csv",
+        generate(3000, 4, batch="b4", activity_scale=2.5),
+    )
+    step(
+        "Relationship to attrition changes",
+        "batch-005.csv",
+        generate(3000, 5, batch="b5", activity_scale=2.5, concept="shifted"),
+    )
     broken = generate(50, 6, batch="b6").drop(columns="lastyear_activity")
     step("Malformed file", "batch-006.csv", broken)
 
     registry = ModelRegistry(settings.workspace)
     before = registry.production_version()
+    if before is None:
+        raise RuntimeError("The demo did not deploy a model")
     restored = registry.rollback("demonstration rollback")
     append_jsonl(pipeline.events_path(settings), {"event": "rollback", "production": restored})
     registry.promote(before, "demonstration: restore after rollback")
