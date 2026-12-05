@@ -1,0 +1,1 @@
+*/10 * * * * cd '/Users/suleimanadebowaleojo/Claude/Projects/A Dynamic Risk Assessment System' && /opt/anaconda3/bin/python3 fullprocess.py >> '/Users/suleimanadebowaleojo/Claude/Projects/A Dynamic Risk Assessment System/automation.log' 2>&1
