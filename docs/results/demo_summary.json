@@ -1,0 +1,163 @@
+{
+  "label": "SYNTHETIC DEMONSTRATION DATA",
+  "steps": [
+    {
+      "step": "Initial labeled history",
+      "file": "batch-001.csv",
+      "outcome": "promoted",
+      "data_drift": null,
+      "drifted_features": null,
+      "performance": null,
+      "new_data_f1": null,
+      "concept_drift_suspected": false,
+      "reasons": [
+        "no production model"
+      ],
+      "rejected_files": [],
+      "candidate_f1": 0.8049921996879875,
+      "champion_f1": null,
+      "decision": "all promotion checks passed",
+      "production": "v0001"
+    },
+    {
+      "step": "Re-run with unchanged inputs",
+      "file": null,
+      "outcome": "no_change",
+      "data_drift": null,
+      "drifted_features": null,
+      "performance": null,
+      "new_data_f1": null,
+      "concept_drift_suspected": false,
+      "reasons": [],
+      "rejected_files": [],
+      "candidate_f1": null,
+      "champion_f1": null,
+      "decision": null,
+      "production": "v0001"
+    },
+    {
+      "step": "Stable new batch",
+      "file": "batch-002.csv",
+      "outcome": "monitored_no_retrain",
+      "data_drift": "stable",
+      "drifted_features": [],
+      "performance": "stable",
+      "new_data_f1": 0.818008877615726,
+      "concept_drift_suspected": false,
+      "reasons": [],
+      "rejected_files": [],
+      "candidate_f1": null,
+      "champion_f1": null,
+      "decision": null,
+      "production": "v0001"
+    },
+    {
+      "step": "Shifted traffic, labels not yet available",
+      "file": "batch-003-unlabeled.csv",
+      "outcome": "awaiting_labels",
+      "data_drift": "drift",
+      "drifted_features": [
+        "lastmonth_activity",
+        "lastyear_activity"
+      ],
+      "performance": null,
+      "new_data_f1": null,
+      "concept_drift_suspected": false,
+      "reasons": [
+        "data drift: lastmonth_activity, lastyear_activity"
+      ],
+      "rejected_files": [],
+      "candidate_f1": null,
+      "champion_f1": null,
+      "decision": null,
+      "production": "v0001"
+    },
+    {
+      "step": "Labels arrive for shifted population",
+      "file": "batch-004.csv",
+      "outcome": "rejected",
+      "data_drift": "drift",
+      "drifted_features": [
+        "lastmonth_activity",
+        "lastyear_activity"
+      ],
+      "performance": "deteriorated",
+      "new_data_f1": 0.7427652733118971,
+      "concept_drift_suspected": false,
+      "reasons": [
+        "data drift: lastmonth_activity, lastyear_activity",
+        "performance deterioration on newly labeled data"
+      ],
+      "rejected_files": [],
+      "candidate_f1": 0.808955223880597,
+      "champion_f1": 0.7578947368421053,
+      "decision": "failed: precision_retained (0.766 >= 0.800)",
+      "production": "v0001"
+    },
+    {
+      "step": "Relationship to attrition changes",
+      "file": "batch-005.csv",
+      "outcome": "promoted",
+      "data_drift": "drift",
+      "drifted_features": [
+        "lastmonth_activity",
+        "lastyear_activity"
+      ],
+      "performance": "deteriorated",
+      "new_data_f1": 0.20097640358014646,
+      "concept_drift_suspected": false,
+      "reasons": [
+        "data drift: lastmonth_activity, lastyear_activity",
+        "performance deterioration on newly labeled data"
+      ],
+      "rejected_files": [],
+      "candidate_f1": 0.8522012578616353,
+      "champion_f1": 0.23387096774193547,
+      "decision": "all promotion checks passed",
+      "production": "v0003"
+    },
+    {
+      "step": "Malformed file",
+      "file": "batch-006.csv",
+      "outcome": "monitored_no_retrain",
+      "data_drift": null,
+      "drifted_features": null,
+      "performance": null,
+      "new_data_f1": null,
+      "concept_drift_suspected": false,
+      "reasons": [],
+      "rejected_files": [
+        "incoming/batch-006.csv"
+      ],
+      "candidate_f1": null,
+      "champion_f1": null,
+      "decision": null,
+      "production": "v0003"
+    }
+  ],
+  "rollback": {
+    "from": "v0003",
+    "to": "v0001",
+    "restored": "v0003"
+  },
+  "versions": [
+    {
+      "version": "v0001",
+      "algorithm": "logistic_regression",
+      "status": "archived",
+      "threshold": 0.4
+    },
+    {
+      "version": "v0002",
+      "algorithm": "logistic_regression",
+      "status": "rejected",
+      "threshold": 0.42
+    },
+    {
+      "version": "v0003",
+      "algorithm": "logistic_regression",
+      "status": "production",
+      "threshold": 0.38
+    }
+  ]
+}

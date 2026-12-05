@@ -1,0 +1,26 @@
+# SYNTHETIC demonstration profile. Thresholds are illustrative, not universal.
+[paths]
+input_dirs = ["var/demo/incoming"]
+workspace = "var/demo"
+
+[training]
+recent_labeled_files = 1
+
+[promotion]
+primary_metric = "f1"
+min_improvement = 0.01
+min_recall = 0.6
+max_precision_drop = 0.05
+max_brier = 0.22
+max_latency_ms = 100.0
+min_validation_samples = 100
+min_validation_per_class = 20
+
+[drift]
+psi_threshold = 0.2
+ks_alpha = 0.01
+min_samples = 100
+performance_drop = 0.05
+
+[tracking]
+mlflow = true
