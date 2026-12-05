@@ -1,0 +1,11 @@
+# The original fabricated course datasets (52 unique labeled rows, 5 test rows).
+# The promotion gates are deliberately not relaxed: this data is too small to
+# justify an automated deployment, and the pipeline records exactly that.
+[paths]
+input_dirs = ["legacy/practicedata", "legacy/sourcedata"]
+workspace = "var/course"
+test_file = "legacy/testdata/testdata.csv"
+
+[split]
+train = 0.75
+validation = 0.25
