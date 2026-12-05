@@ -1,0 +1,32 @@
+# Local demonstration on SYNTHETIC data. Ports bind to localhost only; the API
+# and dashboard have no authentication.
+services:
+  demo:
+    build: .
+    image: risk-assessment:local
+    command: ["risk-platform", "demo"]
+    healthcheck:
+      disable: true
+    volumes: [state:/app/var]
+
+  api:
+    image: risk-assessment:local
+    depends_on:
+      demo: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [state:/app/var]
+
+  dashboard:
+    image: risk-assessment:local
+    depends_on:
+      demo: {condition: service_completed_successfully}
+    command: ["streamlit", "run", "dashboard/app.py", "--server.address=0.0.0.0",
+              "--server.headless=true", "--browser.gatherUsageStats=false"]
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health')"]
+    ports: ["127.0.0.1:8501:8501"]
+    volumes: [state:/app/var]
+
+volumes:
+  state:

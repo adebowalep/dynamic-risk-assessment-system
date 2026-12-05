@@ -1,0 +1,9 @@
+*
+!pyproject.toml
+!constraints.txt
+!README.md
+!src/**
+!configs/**
+!dashboard/**
+**/__pycache__
+**/*.egg-info
