@@ -89,11 +89,15 @@ def test_registry_promotion_rollback_and_integrity(tmp_path):
     registry.promote(one, "first")
     with pytest.raises(RegistryError):
         registry.rollback("nothing earlier")
-    registry.promote(two, "second")
+    registry.promote(two, "second", {"reason": "gates passed"})
     assert registry.rollback("bad release") == one
     assert registry.production_version() == one
     assert registry.metadata(two)["status"] == "rolled_back"
-    assert [h["action"] for h in registry.state()["history"]] == ["promote", "promote", "rollback"]
+    registry.promote(two, "restore")
+    assert registry.metadata(two)["decision"] == {"reason": "gates passed"}
+    assert registry.rollback("again") == one
+    actions = [h["action"] for h in registry.state()["history"]]
+    assert actions == ["promote", "promote", "rollback", "promote", "rollback"]
     (tmp_path / "registry" / "models" / two / "model.joblib").write_bytes(b"tampered")
     with pytest.raises(IntegrityError):
         registry.promote(two, "should fail")

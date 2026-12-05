@@ -103,7 +103,8 @@ class ModelRegistry:
             state["previous"].append(current)
             self._set_status(current, "archived")
         state["production"] = version
-        self._set_status(version, "production", decision=decision, deployed=now())
+        extra = {"decision": decision} if decision else {}  # keep the original record
+        self._set_status(version, "production", deployed=now(), **extra)
         self._record(state, "promote", version, reason)
 
     def reject(self, version: str, reason: str, decision: dict | None = None) -> None:
